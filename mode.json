@@ -1,0 +1,5 @@
+{
+  "workers": "off",
+  "since": "2026-11-15",
+  "why": "VS Code の拡張機能から Worker の Worktree が作れない（c: と C: の違い。anthropics/claude-code #91618・#85234・#95827）。ターミナルの claude からなら動く"
+}

@@ -94,7 +94,8 @@ Harness は、**Claude Code がもともと持っている仕組み**の上に�
 
 | 自作のもの | 場所 | 何をするか |
 |---|---|---|
-| **Guard** | [hooks/guard.mjs](hooks/guard.mjs) | 道具を使う直前に、止める・聞く・通すを決める。役ごとの書き込み先、禁止のこと、Merge 前の Review の確認、まとめての許可 |
+| **Guard** | [hooks/guard.mjs](hooks/guard.mjs) | 道具を使う直前に、止める・聞く・通すを決める。役ごとの書き込み先、禁止のこと、Merge 前の Review の確認、まとめての許可、Worker の切りかえ（`mode.json`）、重い処理（動画の書き出し）を PC 全体で1本に絞る |
+| **切りかえ** | [mode.json](mode.json) | `"workers": "off"` で Worker を止め、全部 Direct にする（Claude Code の不具合で Worker が動かないときなど）。`on` で元に戻る |
 | **Done Gate** | [hooks/done-check.mjs](hooks/done-check.mjs) | Worker が終わる前に検査（型・テスト・lint）を流し、通ったコミットを記録する |
 | **導入の確認・片付け** | [hooks/check-install.mjs](hooks/check-install.mjs)・[scripts/clean-worktrees.mjs](scripts/clean-worktrees.mjs) | 正しく入っているかの確認と、使い終わった Worktree の片付け |
 | **決まり** | [rules/](rules/)・[departments/](departments/) | 何を止める・聞く・任せるか、部門ごとの進め方 |
@@ -147,7 +148,11 @@ flowchart LR
     P --> B["Briefing<br/>＋会話の区切りの合図"]
 ```
 
-**会話の区切り**：会話が長いと応答のたびに全部を読み直し、トークンと時間が増えます。作業のまとまりが終わったときなどに、Orchestrator が STATUS を書いてから「新しい会話にしてください」と伝えます。
+**Worker の切りかえ**：Claude Code の不具合などで Worker が動かないときは、`mode.json` を `off` にして全部 Direct で進めます。Guard が Worker の起動を止めるので、動かない Worker を立ち上げて作業場所が残る、ということが起きません。直ったら `on` に戻すだけです（2026-11-15 から off。VS Code の拡張機能から Worktree が作れない不具合）。
+
+**重い処理は1つずつ**：会話や Worker はいくつ並べてもかまいませんが、動画の書き出しのような重い処理は PC 全体で同時に1つにします。メモリ 16GB の PC で、書き出しと長い会話が重なって落ちたためです。Guard が2本目を止めます。
+
+**会話の区切り**：会話が長いと応答のたびに全部を読み直し、トークンと時間が増え、落ちやすくもなります。作業のまとまりが終わったときなどに、Orchestrator が STATUS を書いてから「新しい会話にしてください」と伝えます。
 
 ## 6. Defense in Depth
 

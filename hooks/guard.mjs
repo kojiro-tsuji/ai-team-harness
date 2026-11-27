@@ -14,6 +14,8 @@
 //      GitHub の main に push するときは、工程の区切りの Review の合格記録（verdict と commit）を確かめる（2026-11-09。Review は区切りにまとめて1回）
 //   （Worktree の片付け scripts/clean-worktrees.mjs は Orchestrator だけ。Reviewer は本体で読むだけで、checkout は Worktree の中だけ）
 //   7. 落ちたとき・入力が読めないときは止める
+//   8. Worker の切りかえ：Harness の mode.json が workers: off なら Worker を立ち上げない。動画の書き出し（remotion render）は
+//      PC 全体で1本ずつ・--concurrency は 2 まで（2026-11-15。メモリ 16GB で落ちたため）
 //
 // プロジェクト：.claude/harness.json があるフォルダ。記録はその中の team/（harness.json の records で変えられる）。
 // Windows ではサンドボックスが動かず、シェルの書き方をすべては読めない。すり抜けた分はReviewerが見つける（Defense in Depth）。
@@ -430,6 +432,7 @@ export function outbound(seg, project, where = null, harness = null) {
   for (const [re, kind] of rules) if (re.test(seg)) return kind;
   // 外への送信（手元のサーバーへの送信は通す）
   if (/\bcurl\b[^\n]*(\s-X\s*(POST|PUT|PATCH|DELETE)\b|\s(-d|--data\S*|-F|--form|-T|--upload-file)\s)/i.test(seg) && !LOCAL.test(seg)) return '外への送信';
+  if (curlSendsMore(seg) && !LOCAL.test(seg)) return '外への送信';
   if (/\bwget\b[^\n]*--post/i.test(seg) && !LOCAL.test(seg)) return '外への送信';
   if (/\b(ssh|scp|rsync|sftp)\b/.test(seg)) return '外への送信・サーバーの操作';
   if (/\bgit\b[^\n]*\bpush\b/.test(seg)) {
@@ -439,6 +442,72 @@ export function outbound(seg, project, where = null, harness = null) {
     return 'push（このフォルダの決まりで確認が要る）';
   }
   return null;
+}
+
+/**
+ * 上の curl の判定に足す分（2026-11-22）。聞く方へ足すだけで、免除はしない（読むだけの検索は hooks/web-get.mjs を使う）。
+ * --json・つなげ書き（-sd・-dx・-Ff=x）・設定ファイル（-K）・変数の method・--url-query の @file
+ */
+function curlSendsMore(seg) {
+  const at = seg.search(/\bcurl\b/i);
+  if (at < 0) return false;
+  const rest = seg.slice(at);
+  return /\s--(json|form-string|form=|upload-file=|config\b)/.test(rest)
+    || /\s--url-query[\s=]+\S*@/.test(rest)
+    || /\s(--request[\s=]+|-[#0-46aBfgGhiIjJklLMnNOpqRsSvVZ]*X\s*)["']?(POST|PUT|PATCH|DELETE|\$)/i.test(rest)
+    || /\s-[#0-46aBfgGhiIjJklLMnNOpqRsSvVZ]+[dFT]/.test(rest)
+    || /\s-[dFT]\S/.test(rest)
+    || /\s-[#0-46aBfgGhiIjJklLMnNOpqRsSvVZ]*K/.test(rest);
+}
+
+// ---------- Artifact（claude.ai のページ。2026-11-22） ----------
+
+const PAGE_KEYS = ['action', 'file_path', 'icon', 'favicon', 'title', 'description', 'label', 'url', 'files', 'root'];
+const PAGE_FILE = /\.(html|md|css|js|json|csv|txt|png|jpe?g|webp|gif|svg|mp3|wav|m4a|mp4|webm|woff2?)$/;
+const PAGE_NEVER = /\/\.|[. ](\/|$)|:.*:|~|secret|credential|service-account|\/[^/]*token[^/]*$|\/logs(\/|$)/;
+
+/**
+ * 普通のページの作成・更新だけ allow（確認画面を飛ばす）、削除は ask。
+ * ほかの操作・知らない操作・知らない入力は null（Claude Code 自身の確認のまま）。"Artifact" を丸ごと許可に入れないため
+ */
+function judgeArtifact(role, ti, rawCwd, ctx, realpath = process.getBuiltinModule('node:fs').realpathSync.native) {
+  const action = ti.action ?? 'publish';
+  if (/delete/i.test(String(action))) {
+    return role === 'orchestrator'
+      ? { decision: 'ask', reason: 'ページ（Artifact）か、その中の物を消します。元に戻せません。中身を見て、よければ許してください' }
+      : { decision: 'deny', reason: 'Worker・Reviewer・ほかの役はページを消さない' };
+  }
+  if (role !== 'orchestrator' || action !== 'publish') return null;
+  if (!Object.keys(ti).every((k) => PAGE_KEYS.includes(k))) return null;
+  if (typeof ti.file_path !== 'string' || !/\.(html|md)$/i.test(ti.file_path)) return null;
+  if (ti.root !== undefined && typeof ti.root !== 'string') return null;
+  const project = ctx.projectOf(rawCwd);
+  if (!project) return null;
+  const inArea = (p) => {
+    // 秘密・隠しフォルダ・記録・読み違えやすい書き方は、場所によらず先に落とす
+    if (PAGE_NEVER.test(p) || SECRET.test(p)) return false;
+    if (under(p, project.root)) return true;
+    const claudeTmp = `${ctx.tmp}/claude`;
+    return under(p, claudeTmp) && /^\/[^/]+\/[^/]+\/scratchpad(\/|$)/.test(p.slice(claudeTmp.length));
+  };
+  try {
+    const base = ti.root === undefined ? rawCwd : full(rawCwd, ti.root);
+    if (ti.root !== undefined && (!inArea(base) || !inArea(norm(realpath(base))))) return null;
+    const paths = [full(rawCwd, ti.file_path)];
+    if (ti.files !== undefined) {
+      if (!ti.files || typeof ti.files !== 'object') return null;
+      const list = Array.isArray(ti.files) ? ti.files.map((f) => f?.path) : Object.values(ti.files).map((f) => (typeof f === 'string' ? f : f?.from));
+      if (!list.every((f) => typeof f === 'string' && f)) return null; // null（削除）・ほかのページからの写しは免じない
+      paths.push(...list.map((f) => full(base, f)));
+    }
+    for (const p of paths) {
+      // 書いた住所と、リンクをたどった本当の住所の両方
+      for (const q of [p, norm(realpath(p))]) if (!inArea(q) || !PAGE_FILE.test(q)) return null;
+    }
+  } catch {
+    return null; // 読めない・無いファイル
+  }
+  return { decision: 'allow', reason: '作業場所のページの作成・更新（2026-11-22 Boss：確認なし）' };
 }
 
 /** 今日の日付（手元の時刻。YYYY-MM-DD） */
@@ -589,7 +658,7 @@ function wordsNoRedirect(seg) {
  * Orchestratorの git push：GitHub の main（harness.json の base）に出すときだけ、工程の区切りの Review に合格しているかを確かめる。
  * ほかのブランチへの控えの push（git push origin HEAD:wip など）は止めない（2026-11-09）
  */
-function pushGate(seg, cwd, ctx) {
+function pushGate(seg, cwd, ctx, movedBefore = false) {
   const words = wordsNoRedirect(seg);
   const gi = words.indexOf('git');
   if (gi < 0 || words[gi + 1] !== 'push') return null;
@@ -610,6 +679,10 @@ function pushGate(seg, cwd, ctx) {
       if (name === base || (dst === undefined && src === 'HEAD' && onBase())) srcs.push(src || 'HEAD');
     }
   }
+  // Guard は流す前の先端しか見られない。同じコマンドの前の方でコミットを作る・動かすと、Review していないコミットが通ってしまう（2026-11-15）
+  if (srcs.length && movedBefore) {
+    return `コミットを作る・動かす操作と、${base} への push を1つのコマンドで流さない（Guard は流す前の先端しか確かめられない）。commit してから、push を別のコマンドで流す`;
+  }
   for (const src of srcs) {
     const sha = ctx.revParse(src, cwd);
     if (!sha) return `push するもの（${src}）が見つからない`;
@@ -619,6 +692,18 @@ function pushGate(seg, cwd, ctx) {
     }
   }
   return null;
+}
+
+/** git でコミットを作る・先端を動かす操作か（git -C 先・-c 設定 は飛ばして読む） */
+const MOVES_HEAD = ['commit', 'merge', 'pull', 'rebase', 'cherry-pick', 'revert', 'am', 'reset', 'checkout', 'switch', 'update-ref', 'commit-tree'];
+function movesHead(seg) {
+  const words = wordsNoRedirect(seg);
+  let i = words.indexOf('git');
+  if (i < 0) return false;
+  for (i++; i < words.length && words[i].startsWith('-'); i++) {
+    if (['-C', '-c', '--git-dir', '--work-tree'].includes(words[i])) i++;
+  }
+  return MOVES_HEAD.includes(words[i]);
 }
 
 /** Orchestratorの git merge：作業のブランチなら、Done Gate の検査に通ったコミットかを確かめる（Review は区切りにまとめて行う） */
@@ -643,9 +728,63 @@ function mergeGate(seg, cwd, ctx) {
   return null;
 }
 
+// ---------- 切りかえ・重い処理（2026-11-15） ----------
+
+/** Harness の mode.json（{workers: 'on'|'off', why}）。無い・読めないときは {}（Worker は使える扱い） */
+export function readMode(dir = HARNESS_DIR) {
+  try {
+    return JSON.parse(readFileSync(join(dir, 'mode.json'), 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+/** 動画の書き出しの Chrome（chrome-headless-shell）が、PC のどこかで動いているか */
+function renderingNow() {
+  try {
+    if (process.platform === 'win32') {
+      const out = execFileSync('tasklist', ['/FI', 'IMAGENAME eq chrome-headless-shell.exe', '/NH'], { encoding: 'utf8', timeout: 5000 });
+      return /chrome-headless-shell/i.test(out);
+    }
+    return execFileSync('pgrep', ['-f', 'chrome-headless-shell'], { encoding: 'utf8', timeout: 5000 }).trim() !== '';
+  } catch {
+    return false;
+  }
+}
+
+export const MAX_RENDER_CONCURRENCY = 2;
+
+/** remotion render は PC 全体で1本ずつ、--concurrency は 2 まで（メモリ 16GB で落ちたため）。止める理由か null */
+function renderGate(seg, ctx) {
+  const w = wordsOf(seg).map(unquote);
+  // コマンドとして呼んだときだけ見る（echo の中の文字は見ない）：
+  //   remotion render / npx -y remotion render / pnpm exec remotion render / npx @remotion/cli render
+  //   package.json の別名：pnpm render / pnpm run render / npm run render / yarn render（sns の 4-studio にある）
+  const launcher = (x) => /^(npx|bunx|pnpm|yarn|npm|exec|dlx|-\S*)$/.test(x);
+  const i = w.findIndex((x, k) => /(^|[\\/])(remotion(\.cmd)?|@remotion\/cli(@\S*)?)$/i.test(x) && w.slice(0, k).every(launcher));
+  const script = /^(pnpm|yarn|npm)$/.test(w[0] ?? '') && (w[1] === 'render' || (/^(run|run-script)$/.test(w[1] ?? '') && w[2] === 'render'));
+  if (!script && (i < 0 || w[i + 1] !== 'render')) return null;
+  let value = null;
+  w.forEach((x, k) => {
+    const m = x.match(/^--concurrency(?:=(.*))?$/);
+    if (m) value = m[1] ?? w[k + 1] ?? '';
+  });
+  if (value === null || !/^\d+$/.test(value) || Number(value) < 1 || Number(value) > MAX_RENDER_CONCURRENCY) {
+    return `動画の書き出しは --concurrency=${MAX_RENDER_CONCURRENCY} 以下を付ける（Chrome を開きすぎてメモリが足りなくなり落ちたため。今：${value ?? '指定なし'}）`;
+  }
+  if (ctx.rendering()) {
+    return 'ほかの書き出し（chrome-headless-shell）が動いている。書き出しは PC 全体で1本ずつなので、終わるまで待つ。'
+      + '落ちた会話の残りなら、tasklist で確かめて taskkill //F //IM chrome-headless-shell.exe で片づけてから始める';
+  }
+  return null;
+}
+
 // ---------- MCP ----------
 
-const MCP_READ = /(^|_)(get|list|read|search|query|describe|fetch|find|view|whoami|profiles|usage|guide|suggest|export)(_|$)/i;
+const MCP_READ = /(^|[_-])(get|list|read|search|query|describe|fetch|find|view|whoami|profiles|usage|guide|suggest|export)([_-]|$)/i;
+/** Notion（ワークスペース「仕事用」）は Boss の了承で確認なし・消すのも可（2026-11-27）。予定（招待が人に飛ぶ）だけは聞く */
+const NOTION = /^mcp__claude_ai_Notion__/;
+const NOTION_ASK = /calendar/i;
 const MCP_WRITE = /(create|publish|update|delete|send|post|write|edit|upload|respond|reply|copy|share|insert|remove|batch|pin|put|replace|resolve|declare|watch|set|execute|run)/i;
 /** Orchestratorでも Boss に聞く MCP の操作：人へ送る・公開する・消す・お金・予定（招待が飛ぶ）・データベースを動かす（2026-11-09） */
 const MCP_ASK = /(send|post|publish|share|reply|respond|invite|delete|remove|purchase|pay|event|execute|run)/i;
@@ -672,15 +811,27 @@ export function judge(input, opts = {}) {
     currentBranch: opts.currentBranch ?? currentBranch,
     checksPassed: opts.checksPassed ?? checksPassed,
     approved: opts.approved ?? ((t) => approvedToday(t, approvedFile(opts.home ?? homedir()))),
+    mode: opts.mode ?? (() => readMode(opts.harness ?? HARNESS_DIR)),
+    rendering: opts.rendering ?? renderingNow,
   };
   const tool = input.tool_name ?? '';
 
   if (tool === 'PowerShell') return { decision: 'deny', reason: 'PowerShell は使わない（Guardを1組にするため）。Bash（Git Bash）で書く' };
 
+  // Worker の切りかえ（Harness の mode.json）。off のあいだは Direct で作る
+  if (tool === 'Agent' || tool === 'Task') {
+    const mode = ctx.mode();
+    if (input.tool_input?.subagent_type === 'worker' && mode.workers === 'off') {
+      return { decision: 'deny', reason: `Worker は今止めている（Harness の mode.json：workers が off。${mode.why ?? ''}）。Direct で作る。直ったら Boss の了承で on に戻す` };
+    }
+    return null;
+  }
+
   if (tool.startsWith('mcp__')) {
     const action = tool.split('__').pop();
     const reads = MCP_READ.test(action) && !MCP_WRITE.test(action);
     if (role !== 'orchestrator') return reads && role === 'guest' ? null : { decision: 'deny', reason: 'Worker・Reviewerは外部サービスの道具を使わない' };
+    if (NOTION.test(tool)) return !reads && NOTION_ASK.test(action) ? { decision: 'ask', reason: `Notion のカレンダーの予定は、招待が人に届きます（${tool}）。中身を見て、よければ許してください` } : null;
     if (!reads && MCP_ASK.test(action)) return { decision: 'ask', reason: `外部サービスで、人へ送る・公開する・消すなどの操作です（${tool}）。中身を見て、よければ許してください` };
     return null;
   }
@@ -704,6 +855,7 @@ export function judge(input, opts = {}) {
     let here = rawCwd;
     let asked = null;
     const home = ctx.projectOf(rawCwd);
+    let moved = false; // このコマンドの前の方で、コミットを作る・動かしたか
     for (const seg of segmentsOf(text)) {
       const w = wordsOf(seg).map(unquote);
       if ((w[0] === 'cd' || w[0] === 'pushd') && w[1]) {
@@ -728,13 +880,24 @@ export function judge(input, opts = {}) {
         }
       }
       if (role === 'orchestrator') {
-        const gate = mergeGate(seg, here, ctx) ?? pushGate(seg, here, ctx);
+        const gate = mergeGate(seg, here, ctx) ?? pushGate(seg, here, ctx, moved);
         if (gate) return { decision: 'deny', reason: gate };
       }
+      if (movesHead(seg)) moved = true;
+      const heavy = renderGate(seg, ctx);
+      if (heavy) return { decision: 'deny', reason: heavy };
       const kind = outbound(seg, ctx.projectOf(here), norm(here), ctx.harness);
       if (kind) {
         if (role !== 'orchestrator') return { decision: 'deny', reason: `Worker・Reviewer・ほかの役は外に出る操作をしない（${kind}）` };
         asked ??= kind;
+      }
+    }
+    // 行の終わりの \ でつないだ curl の、2行目からの送信も見落とさない（聞く方へ足すだけ）
+    if (!asked && /\bcurl\b/i.test(text) && /(?<!\\)\\\r?\n/.test(text)) {
+      const joined = segmentsOf(text.replace(/(?<!\\)\\\r?\n/g, ' '));
+      if (joined.some((seg) => /\bcurl\b/i.test(seg) && outbound(seg, null) === '外への送信')) {
+        if (role !== 'orchestrator') return { decision: 'deny', reason: 'Worker・Reviewer・ほかの役は外に出る操作をしない（外への送信）' };
+        asked = '外への送信';
       }
     }
     if (asked) {
@@ -757,6 +920,8 @@ export function judge(input, opts = {}) {
     }
     return null;
   }
+
+  if (tool === 'Artifact') return judgeArtifact(role, input.tool_input ?? {}, rawCwd, ctx, opts.realpath);
 
   if (['Edit', 'Write', 'NotebookEdit', 'MultiEdit'].includes(tool)) {
     const target = input.tool_input?.file_path ?? input.tool_input?.notebook_path;

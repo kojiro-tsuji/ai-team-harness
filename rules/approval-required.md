@@ -16,6 +16,11 @@
 | 6 | 外への送信 | 個人情報・内部文書の外部送信、共有リンクの発行、外のサーバーへの送信（`curl -d`・`ssh`。手元の `localhost` は対象外）、メール・チャット・予定の招待（MCP の send・post・event など） |
 | 7 | 守りの要の変更 | Guard（Harness の `hooks/`）、User scope の設定（`~/.claude/settings.json`・`~/.claude/hooks/`・`~/.claude.json`）、フックを足す・止める設定、git のフック。AI が自分の止め役を外せないようにするため |
 
+**6 に数えない物（2026-11-22 Boss。[decisions/2026-11-22-night-prompts.md](../decisions/2026-11-22-night-prompts.md)）**
+
+- **資料庫の検索**：`node <Harness>/hooks/web-get.mjs <住所> [名前=値 …]` で読みます（archive.org・NASA・Commons の検索の入口だけ。GET だけ）。検索語に手元のファイルの中身・個人情報・秘密を入れません。`curl` に検索語を `-d` などで付ける形は、今までどおり確認が出ます（免除は作らない）
+- **普通のページ（Artifact）の作成・更新**：作業場所と scratchpad のファイルなら確認しません。承知の例外：Guard は相手を見分けられないので、共有ずみのページ・編集権をもらっている他人のページの更新も確認なしになります。共有ずみと分かっているページに内部の文書（`team/` など）を載せるときは、先に Boss に聞きます。削除・返信・共有などは今までどおり確認です
+
 迷ったら Approve 区分として扱います。確認をやめたもの（決まりの文書・パッケージの追加・開発用サーバー・EAS のビルドなど）は、[permissions.md](permissions.md) の Report 区分です。
 
 ## 聞き方：用件ごとにまとめて1回

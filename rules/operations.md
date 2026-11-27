@@ -39,7 +39,7 @@ Boss ⇄ Orchestrator（部門の役を持ち替える）⇄ Worker・Reviewer
 | Request | `team/requests/R-xxx.md` | Orchestrator | [request.md](../templates/request.md) |
 | Task | `team/tasks/T-xxx.md` | Orchestrator | [task.md](../templates/task.md) |
 | Handoff | `team/handoffs/T-xxx.md` | Worker だけ | [handoff.md](../templates/handoff.md) |
-| Review | `team/reviews/T-xxx.md` | Reviewer だけ | [review.md](../templates/review.md) |
+| Review | `team/reviews/S-…md`（区切り）・`T-xxx.md`（危ない所）・`P-…md`（プロの定義・核。[pros.md](pros.md) の 6） | Reviewer だけ | [review.md](../templates/review.md) |
 | Briefing | ふだんはチャット。Task が2つ以上の Request か、Boss が読み返したいときだけ `team/briefings/B-xxx.md` | Orchestrator | [briefing.md](../templates/briefing.md) |
 | 調べ物・見本 | `team/investigations/`・`team/proposals/` | Worker | 自由 |
 | ADR | `team/decisions.md` | Orchestrator | [decision.md](../templates/decision.md) の形で、日付の見出しで足す |
@@ -56,3 +56,18 @@ Boss ⇄ Orchestrator（部門の役を持ち替える）⇄ Worker・Reviewer
 ## 5. プロジェクトのフォルダを直接開いて作業したとき
 
 決まりは同じです（User scope で有効です）。実施したことを `team/STATUS.md` か Briefing に1行残します。
+
+## 6. いらない物は `trash/` に集める（2026-11-15 Boss）
+
+- 作業が落ち着いたとき（区切り・会話の終わり）に、Orchestrator が、いらない物・消してよい物をプロジェクトの `trash/` に移します（途中のファイル・古い書き出し・使わなかった見本など）。消すのは **Boss が手で**行い、AI は `trash/` の中を消しません
+- `trash/` は git に入れません（プロジェクトの `.gitignore` に `trash/` を書く）
+- 移す前に、まだ使う物でないか（完成品が別の場所にあるか・git に入っているか）を確かめます。移したものは Briefing で伝えます
+- git が扱う物（Worktree・ブランチ）は `trash/` ではなく、3 の片付けの手順（`clean-worktrees.mjs`）で片付けます
+
+## 7. Boss に頼むことは Notion の表「Boss のタスク」に積む（2026-11-27 Boss）
+
+- 自走中に「Boss に頼みたいこと」（手で消す・アカウントの操作・決めてほしいことなど）が出たら、Notion（ワークスペース「仕事用」）の表 「Boss のタスク」に1行足します。Briefing でも1行伝えます
+- 積むのは Boss のタスクだけです（AI のやりかけは今までどおり STATUS・ROADMAP）
+- 列：タスク名・依頼元（プロジェクト名。無ければ選択肢に足す）・重要度と緊急度（1〜5。付けにくければ空欄）・期限・詳細（何を・どこで・なぜ）。スコア（積）と象限は式で出ます。表示「スコア順」で大きい順に見ます
+- 完了は Boss が会話で伝えます。AI は Notion を読みに行かず、伝えられたら状態を「完了」にします
+- Notion（このワークスペース）は確認なしで使ってよい（消す操作も）。もう1つのワークスペース「個人用」は触りません。カレンダーの予定だけは招待が人に届くので Guard が確認を出します

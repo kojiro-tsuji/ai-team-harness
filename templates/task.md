@@ -3,7 +3,7 @@ id: T-000          # Task の番号
 request: R-000     # もとの Request（小さい Request でファイルを作らないときは「なし」）
 to: worker         # 作る役（worker ＝ Delegate ／ orchestrator ＝ Direct）
 status: todo       # todo → doing → done（区切りの Review を待つものは doing のまま）。止まったら waiting。後回しは deferred
-tries: 0           # Review の不合格の数（2 で止めて Boss に報告）
+tries: 0           # Review の不合格の数（5、危ない所は 2 で止めて Boss に報告。rules/limits.md）
 date: YYYY-MM-DD
 ---
 

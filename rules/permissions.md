@@ -5,7 +5,7 @@
 
 | 区分 | 対象 | 扱い |
 |---|---|---|
-| **Allow** | コードの編集、手元でのテスト、ブランチ・Worktree の作成、調べ物、記事や投稿の下書き、Worker の起動（上限内） | 承認は不要です |
+| **Allow** | コードの編集、手元でのテスト、ブランチ・Worktree の作成、調べ物、記事や投稿の下書き、Worker の起動（上限内）、Notion（ワークスペース「仕事用」。消す操作も。カレンダーの予定は除く。2026-11-27 Boss） | 承認は不要です |
 | **Report** | Done Gate の検査に通った Worker のブランチの Merge、区切りの Review に合格したあとの、本番に直結しない main への push（`harness.json` の `pushNeedsConfirm: false`）、Harness の push、決まりの文書・プロジェクトの設定の変更、パッケージの追加、開発用サーバーへの反映、外部サービスとの連携（EAS のビルド・PR など） | 確認なしで進め、作業の終わりにチャットでまとめて報告します |
 | **Approve** | お金、本番への反映・本番データの変更、公開・ストア申請、SNS の操作、アカウント作成・鍵の発行、外への送信、守りの要（Guard・User scope の設定）の変更 | Boss が Approval Gate で許可してから実行します。用件ごとにまとめて1回で聞きます（[approval-required.md](approval-required.md)） |
 | **Deny** | 秘密の値の書き出し、main への強制 push・削除、データの一括削除、PowerShell の使用 | 実行しません（[prohibited.md](prohibited.md)） |

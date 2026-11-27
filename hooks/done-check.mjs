@@ -68,7 +68,8 @@ function check(input) {
     block('コミットしていない変更がある。自分のブランチにコミットしてから終わる（検査はそのあと Done Gate が1回流す）');
     return;
   }
-  if (!existsSync(join(root, 'node_modules'))) {
+  // 直下に package.json があるプロジェクトだけ、依存を確かめる（sns のように依存が下のフォルダにあるプロジェクトは、直下に入れるものがない。2026-11-11）
+  if (existsSync(join(root, 'package.json')) && !existsSync(join(root, 'node_modules'))) {
     block('依存が入っていない。アプリの決まりのコマンド（例：pnpm install）で入れてから、終わろうとする');
     return;
   }
