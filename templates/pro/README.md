@@ -1,27 +1,38 @@
 <!--
 プロのひな形。部門の pros/<形式>/<役>/ に、このフォルダごと写して使う。
+データの置き場は形式で1つ（pros/<形式>/data/）。まだ無ければ templates/pro-data/ を写す。
 決まりは Harness の rules/pros.md。写したら、この注記は消す。
 -->
 
 # プロ：<役の名前>（<部門>・<形式>）
 
-<1〜2行：何を作るプロか。例：30秒アニメショートの台本を書く>
+<1〜2行：何を作るプロか。例：30秒の 3D ショートアニメの台本を書く>
 
 ## 読む順（持ち替えるとき）
 
 1. この README
-2. [definition.md](definition.md)：一流の定義・構成要素・目標値
-3. 流派の核：`core/<流派>.md`（どの流派で作るかは、頼まれた内容から選ぶ）
-4. 場面に合う原則：[principles/README.md](principles/README.md) の一覧から選ぶ
-5. 必要なときだけ：[raw/README.md](raw/README.md)
+2. [definition.md](definition.md)：作品のゴール・役・流派・要素の一覧・目標値
+3. 流派の核：`core/<流派>.md`（言語化した物。どの流派で作るかは、頼まれた内容から選ぶ）
+4. 作る場面に関わる要素の住所録：`elements/<要素>/README.md`。重要度の高い行から、指す先のデータ（`../data/`）を開いて見る
+
+## 出す物（2つ）
+
+- 頼まれた役の作品
+- その言語化（何を・なぜそうしたか。要素ごとに、住所録の見本と並べてどこまで届いたか）
 
 ## 作り終えたら
 
-- [reflections.md](reflections.md) の先頭に4行を書き、原則に反映する
-- 定義・核を変えたら [changelog.md](changelog.md) に書き、作業の終わりに Reviewer に見せる
+- [reflections.md](reflections.md) の先頭に書き、住所録に反映する（行を足す・重要度を上げ下げする・型を足す）
+- 要素・目標値・核を変えたら [changelog.md](changelog.md) に書き、作業の終わりに Reviewer に見せる
 
 ## 流派
 
 | 流派 | 一言で | 核 |
 |---|---|---|
 | A | <例：ギャグ寄り> | [core/A.md](core/A.md) |
+
+## 要素
+
+| 要素 | 住所録 | 一言で |
+|---|---|---|
+| <例：つかみ> | [elements/example/README.md](elements/example/README.md) | <頭の3秒で止めさせる> |

@@ -40,3 +40,6 @@ node_modules/
 
 # プロジェクトの台帳（PC ごとの情報。ひな形は templates/projects.md）
 /projects.md
+
+# いらない物の置き場（Boss が手で消す）
+trash/

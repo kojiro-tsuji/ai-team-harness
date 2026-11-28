@@ -49,6 +49,7 @@ Boss ⇄ Orchestrator（部門の役を持ち替える）⇄ Worker・Reviewer
 | Guard Log | `team/logs/guard.jsonl` | Guard だけ（git に入れない） | |
 
 - Harness そのものの ADR は、Harness の `decisions/` に書きます。
+- **Boss の原文（メモ・長い説明）から ADR・決まりを作るときは、原文の行ごとに「どこに入れたか／入れなかった理由」を照らした表を ADR に残します**。要約で行が落ちて意味が変わるのを防ぐためです（2026-11-27 深夜。プロの「データの持ち方」で②だけが残り、①③が落ちた）
 - **毎回読むものは短く保ちます**：地図（Harness の CLAUDE.md）と `team/STATUS.md` だけです。ADR を含め、ほかは必要なときに開きます。そのため STATUS には、今の作業に関係する決定への案内を書きます。
 - Request・Task のファイルは、大きい作業と Delegate のときだけ作ります（小さい作業はコミットのメッセージと Briefing に残す。[departments/dev.md](../departments/dev.md)）。
 - 古くなった記録は、月に1回 `team/archive/` に移します。
