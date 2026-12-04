@@ -39,7 +39,7 @@ Boss ⇄ Orchestrator（部門の役を持ち替える）⇄ Worker・Reviewer
 | Request | `team/requests/R-xxx.md` | Orchestrator | [request.md](../templates/request.md) |
 | Task | `team/tasks/T-xxx.md` | Orchestrator | [task.md](../templates/task.md) |
 | Handoff | `team/handoffs/T-xxx.md` | Worker だけ | [handoff.md](../templates/handoff.md) |
-| Review | `team/reviews/S-…md`（区切り）・`T-xxx.md`（危ない所）・`P-…md`（プロの定義・核。[pros.md](pros.md) の 6） | Reviewer だけ | [review.md](../templates/review.md) |
+| Review | `team/reviews/S-…md`（区切り）・`T-xxx.md`（危ない所）・`P-…md`（プロの知識の高の行・目標値。[pros.md](pros.md) の 6） | Reviewer だけ | [review.md](../templates/review.md) |
 | Briefing | ふだんはチャット。Task が2つ以上の Request か、Boss が読み返したいときだけ `team/briefings/B-xxx.md` | Orchestrator | [briefing.md](../templates/briefing.md) |
 | 調べ物・見本 | `team/investigations/`・`team/proposals/` | Worker | 自由 |
 | ADR | `team/decisions.md` | Orchestrator | [decision.md](../templates/decision.md) の形で、日付の見出しで足す |

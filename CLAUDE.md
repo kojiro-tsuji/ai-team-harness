@@ -13,7 +13,7 @@
 | **Worker** | サブエージェント `worker` | 1つの Task を、自分の Worktree の中だけで実装する |
 | **Reviewer** | サブエージェント `reviewer` | 作る側から独立して確かめる。結果は Boss が直接読む。Orchestrator は読めるが書けない |
 | **Guard** | フック `hooks/guard.mjs` | 道具を使う直前に、DENY・ASK・ALLOW を決める |
-| **Pro**（プロ） | 部門の `pros/<形式>/<役>/` にある知識 | Orchestrator（または Worker）が持ち替えて、その役の一流として作り、言語化し、自分で知識と定義を育てる。決まりは [rules/pros.md](rules/pros.md)（2026-11-27） |
+| **Pro**（プロ） | 部門の `pros/<形式>/<役>/` にある知識（要素ごと。高・中・低の各層が言葉とデータの参照を持つ） | Orchestrator（または Worker）が持ち替えて、その役の一流として作り、言語化し、自分で知識を育てる。決まりは [rules/pros.md](rules/pros.md)（2026-11-27） |
 
 Worker と Reviewer の定義は User scope（`~/.claude/agents/`）に入っています。元は [agents/](agents/) です。名前のない役（調べ物など）はファイルを書けません。
 
@@ -48,7 +48,7 @@ Worker と Reviewer の定義は User scope（`~/.claude/agents/`）に入って
 - **Reviewer を動かすのは3つの場面だけ**です（Spec Review・Task ごとの Review はしません）。
   1. **工程の区切り**（GitHub の main に push する前）に、区切りまでの差分をまとめて1回。Guard は、この合格がないと main への push を止めます
   2. **データ・課金・ログイン・サーバー・時刻**に触れた変更は、その場で毎回
-  3. **プロの定義・核の変更**は、作業のまとまりの終わりに1回まとめて（[rules/pros.md](rules/pros.md) の 6）
+  3. **プロの知識の高の行・目標値の変更**（要素を足す・外すも）は、作業のまとまりの終わりに1回まとめて（[rules/pros.md](rules/pros.md) の 6）
 
 ## 流れ
 

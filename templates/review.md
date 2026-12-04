@@ -9,7 +9,7 @@ date: YYYY-MM-DD
 ---
 
 <!-- 場所：team/reviews/S-YYYY-MM-DD-<連番2桁>.md（区切り）か T-xxx.md（危ない所）。
-     プロの定義・核の変更は P-YYYY-MM-DD-<連番2桁>.md で、欄の名前を pro-verdict:・pro-commit: にする（verdict:・commit: は書かない。Guard が push の合格と取り違えるため） -->
+     プロの知識の変更は P-YYYY-MM-DD-<連番2桁>.md で、欄の名前を pro-verdict:・pro-commit: にする（verdict:・commit: は書かない。Guard が push の合格と取り違えるため） -->
 
 # Review：<区切りの名前 / T-000>
 
